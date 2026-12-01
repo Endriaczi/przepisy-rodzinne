@@ -80,6 +80,11 @@ function ingredientMatchesPhrase(ingredient, phrase) {
   ));
 }
 
+function recipeMatchesPhrase(recipe, phrase) {
+  if (!phrase) return true;
+  return [recipe.title, ...(recipe.ingredients || [])].some((text) => ingredientMatchesPhrase(text || "", phrase));
+}
+
 function hasTerm(ingredient, terms) {
   const value = foldText(ingredient);
   return terms.some((term) => value.includes(term));
@@ -449,9 +454,11 @@ async function searchRecipes() {
       : query(collection(db, "recipes"), where("familyReady", "==", true));
     const snapshot = await getDocs(recipeQuery);
     const phrase = normalize(document.getElementById("ingredient").value);
-    const found = snapshot.docs.map((item) => item.data()).filter((recipe) =>
-      recipeCategories(recipe).includes(state.category) && (state.queueRecipeId ? recipe.id === state.queueRecipeId : (!phrase || recipe.ingredients.some((ingredient) => ingredientMatchesPhrase(ingredient, phrase))) )
-    );
+    const found = snapshot.docs.map((item) => item.data()).filter((recipe) => {
+      if (!recipeCategories(recipe).includes(state.category)) return false;
+      if (state.queueRecipeId) return recipe.id === state.queueRecipeId;
+      return recipeMatchesPhrase(isReviewer() ? recipe : recipeForFamily(recipe), phrase);
+    });
     const products = isReviewer() && state.person === "emilka" ? await getHistamineProducts() : [];
     const familyRules = state.person === "emilka" ? await getIngredientRules() : [];
     const reviews = isReviewer() ? await getRecipeReviews() : {};
