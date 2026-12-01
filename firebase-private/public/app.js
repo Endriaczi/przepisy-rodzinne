@@ -739,12 +739,6 @@ function openReviewDialog(details) {
     item.textContent = ingredient;
     if (reasons.some((reason) => reason.startsWith(`${ingredient} —`))) {
       item.classList.add("is-questionable");
-      const ruleButton = document.createElement("button");
-      ruleButton.type = "button";
-      ruleButton.className = "rule-from-review";
-      ruleButton.dataset.ruleIngredient = ingredient;
-      ruleButton.textContent = "Ustal zasadę dla wszystkich przepisów";
-      item.append(document.createElement("br"), ruleButton);
     }
     return item;
   }));
@@ -791,13 +785,6 @@ async function publishRecipe(recipeId) {
     publishedAt: serverTimestamp()
   }, { merge: true });
 }
-
-document.getElementById("review-dialog").addEventListener("click", async (event) => {
-  const button = event.target.closest("button[data-rule-ingredient]");
-  if (!button || !["admin", "reviewer"].includes(state.role)) return;
-  document.getElementById("review-dialog").close();
-  await openRulesScreen("results", button.dataset.ruleIngredient);
-});
 
 function addFamilyIngredientRow(detail = {}) {
   const row = document.createElement("div");
