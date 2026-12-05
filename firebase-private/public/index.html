@@ -11,7 +11,7 @@
     <link rel="icon" href="app-icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="app-icon.svg">
     <title>Przepisy rodzinne</title>
-    <link rel="stylesheet" href="style.css?v=20261206-redakcja">
+    <link rel="stylesheet" href="style.css?v=20261206-podpowiedzi">
   </head>
   <body>
     <main class="app">
@@ -62,7 +62,10 @@
         <section id="ingredient-search-options" hidden>
           <button id="change-category" class="change-category" type="button">Zmień posiłek</button>
           <label class="ingredient-label" for="ingredient">Nazwa potrawy lub składnik</label>
-          <input id="ingredient" type="search" autocomplete="off" placeholder="np. naleśniki, kurczak, ryż">
+          <div class="ingredient-search-wrap">
+            <input id="ingredient" type="search" autocomplete="off" placeholder="np. naleśniki, kurczak, ryż" aria-controls="ingredient-suggestions" aria-expanded="false">
+            <div id="ingredient-suggestions" class="ingredient-suggestions" role="listbox" aria-label="Podpowiedzi wyszukiwania" hidden></div>
+          </div>
           <button id="show-results" class="primary">Pokaż przepisy</button>
         </section>
       </section>
@@ -233,6 +236,6 @@
         </form>
       </article>
     </dialog>
-    <script type="module" src="app.js?v=20261206-redakcja"></script>
+    <script type="module" src="app.js?v=20261206-podpowiedzi"></script>
   </body>
 </html>

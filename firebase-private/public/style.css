@@ -31,6 +31,12 @@ h1 { margin: 0; font-size: 1.5rem; }
 .back { min-height: 38px; border: 0; border-radius: 10px; padding: 7px 9px; background: transparent; color: #007f87; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
 .back:active { background: #dff3f2; }
 .screen-label, .ingredient-label { display: block; margin: 0 0 12px; font-weight: 700; }
+.ingredient-search-wrap { position: relative; }
+.ingredient-suggestions { position: absolute; z-index: 5; top: calc(100% + 5px); right: 0; left: 0; overflow: hidden; border: 1px solid #83c7c7; border-radius: 12px; background: #fff; box-shadow: 0 9px 20px rgba(0, 74, 80, .16); }
+.ingredient-suggestion { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; border: 0; border-bottom: 1px solid #d7eeee; padding: 9px 12px; background: #fff; color: #075864; text-align: left; font-size: .95rem; font-weight: 650; }
+.ingredient-suggestion:last-child { border-bottom: 0; }
+.ingredient-suggestion:active, .ingredient-suggestion:focus-visible { background: #e0f5f3; outline: none; }
+.ingredient-suggestion small { flex: 0 0 auto; color: #43737b; font-size: .72rem; font-weight: 700; }
 .categories { display: grid; gap: 10px; margin-bottom: 32px; }
 .category { min-height: 60px; border: 2px solid #b8dfdf; border-radius: 16px; padding: 14px 16px; background: #f9ffff; color: #0b4f5a; text-align: left; font-weight: 650; }
 .category.selected { background: #007f87; border-color: #007f87; color: #fff; }
@@ -198,6 +204,10 @@ textarea { min-height: 88px; padding: 12px 14px; resize: vertical; }
   .recipe-status--diet { border-color: #27757b; background: #164950; color: #a6f1ed; }
   .recipe-status--review { border-color: #7d6a2d; background: #4b401e; color: #ffe5a1; }
   .ingredient-alert, .kasia-assessment { background: #164950; color: #a6f1ed; }
+  .ingredient-suggestions { border-color: #27757b; background: #164950; box-shadow: 0 9px 20px rgba(0, 0, 0, .28); }
+  .ingredient-suggestion { border-bottom-color: #27757b; background: #164950; color: #dffffd; }
+  .ingredient-suggestion:active, .ingredient-suggestion:focus-visible { background: #1f6169; }
+  .ingredient-suggestion small { color: #a6d5d2; }
   .kasia-assessment { border-color: #27757b; }
   .review-actions button { border-color: #27757b; background: #164950; color: #a6f1ed; }
   .admin-diagnostics { border-color: #27757b; color: #b9d9d8; }

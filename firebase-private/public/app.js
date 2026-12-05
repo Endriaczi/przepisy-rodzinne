@@ -9,7 +9,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
-const state = { person: null, category: null, user: null, role: null, histamineProducts: null, ingredientRules: null, savedRecipeIds: null, rulesReturnScreen: "people", queueRecipeId: null };
+const state = { person: null, category: null, user: null, role: null, histamineProducts: null, ingredientRules: null, savedRecipeIds: null, rulesReturnScreen: "people", queueRecipeId: null, suggestionCache: null, suggestionRequest: 0 };
 const labels = { emilka: "Emilka", kasia: "Kasia", sniadanie: "Śniadanie", obiad: "Obiad", kolacja_przekaska: "Kolacja / Przekąska" };
 const recipeCategoryKeys = ["sniadanie", "obiad", "kolacja_przekaska"];
 const histamineSourceUrl = "https://raw.githubusercontent.com/Endriaczi/Histamina/main/script0.js";
@@ -83,6 +83,79 @@ function ingredientMatchesPhrase(ingredient, phrase) {
 function recipeMatchesPhrase(recipe, phrase) {
   if (!phrase) return true;
   return [recipe.title, ...(recipe.ingredients || [])].some((text) => ingredientMatchesPhrase(text || "", phrase));
+}
+
+function suggestionIngredientName(ingredient) {
+  return String(ingredient || "")
+    .replace(/^\s*\d+(?:[.,]\d+)?\s*(?:(?:g|kg|ml|l|dag|łyżeczki?|łyżki?|szklanki?|szt\.?|opakowania?)\s*)?/i, "")
+    .trim();
+}
+
+function hideIngredientSuggestions() {
+  const list = document.getElementById("ingredient-suggestions");
+  list.replaceChildren();
+  list.hidden = true;
+  document.getElementById("ingredient").setAttribute("aria-expanded", "false");
+}
+
+async function getSearchSuggestions() {
+  const cacheKey = `${isReviewer() ? "reviewer" : "family"}:${state.category}`;
+  if (state.suggestionCache?.key === cacheKey) return state.suggestionCache.items;
+  const recipeQuery = isReviewer()
+    ? collection(db, "recipes")
+    : query(collection(db, "recipes"), where("familyReady", "==", true));
+  const snapshot = await getDocs(recipeQuery);
+  const unique = new Map();
+  snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+    .filter((recipe) => recipeCategories(recipe).includes(state.category))
+    .forEach((recipe) => {
+      const displayRecipe = isReviewer() ? recipe : recipeForFamily(recipe);
+      [{ value: displayRecipe.title, type: "Potrawa" }, ...(displayRecipe.ingredients || []).map((ingredient) => ({ value: suggestionIngredientName(ingredient), type: "Składnik" }))]
+        .filter((item) => item.value)
+        .forEach((item) => {
+          const key = foldText(item.value);
+          if (!unique.has(key)) unique.set(key, item);
+        });
+    });
+  const items = [...unique.values()];
+  state.suggestionCache = { key: cacheKey, items };
+  return items;
+}
+
+async function updateIngredientSuggestions() {
+  const input = document.getElementById("ingredient");
+  const phrase = foldText(input.value);
+  const request = ++state.suggestionRequest;
+  if (phrase.length < 2 || !state.category) {
+    hideIngredientSuggestions();
+    return;
+  }
+  try {
+    const suggestions = await getSearchSuggestions();
+    if (request !== state.suggestionRequest) return;
+    const matching = suggestions
+      .filter((item) => foldText(item.value).includes(phrase))
+      .sort((left, right) => Number(foldText(right.value).startsWith(phrase)) - Number(foldText(left.value).startsWith(phrase)) || left.value.localeCompare(right.value, "pl"))
+      .slice(0, 6);
+    const list = document.getElementById("ingredient-suggestions");
+    list.replaceChildren(...matching.map((item) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ingredient-suggestion";
+      button.dataset.suggestion = item.value;
+      button.setAttribute("role", "option");
+      const value = document.createElement("span");
+      value.textContent = item.value;
+      const type = document.createElement("small");
+      type.textContent = item.type;
+      button.append(value, type);
+      return button;
+    }));
+    list.hidden = !matching.length;
+    input.setAttribute("aria-expanded", String(matching.length > 0));
+  } catch {
+    hideIngredientSuggestions();
+  }
 }
 
 function hasTerm(ingredient, terms) {
@@ -1144,6 +1217,7 @@ async function saveFamilyVersion(openPreview, quiet = false) {
       updatedBy: state.user.email,
       updatedAt: serverTimestamp()
     }, { merge: true });
+    state.suggestionCache = null;
     dialog.dataset.initialVersion = JSON.stringify(readFamilyVersionForm());
     if (openPreview) {
       dialog.close();
@@ -1290,6 +1364,7 @@ document.getElementById("restore-backup").addEventListener("change", async (even
     }
     state.histamineProducts = null;
     state.ingredientRules = null;
+    state.suggestionCache = null;
     message.textContent = `Przywrócono kopię: ${writes.length} pozycji.`;
   } catch {
     message.textContent = "Nie udało się przywrócić kopii. Wybierz prawidłowy plik kopii bezpieczeństwa.";
@@ -1336,6 +1411,7 @@ document.getElementById("private-recipe-import").addEventListener("change", asyn
       newRecipes.slice(offset, offset + 400).forEach((recipe) => batch.set(doc(db, "recipes", recipe.id), recipe));
       await batch.commit();
     }
+    state.suggestionCache = null;
     message.textContent = skipped
       ? `Dodano ${newRecipes.length} nowych przepisów. Pominięto ${skipped} istniejących — ich redakcje Kasi zostały zachowane.`
       : `Dodano ${newRecipes.length} prywatnych przepisów do bazy.`;
@@ -1432,6 +1508,15 @@ document.querySelectorAll(".category").forEach((button) => button.addEventListen
   document.getElementById("ingredient-search-options").hidden = false;
   document.getElementById("ingredient").focus();
 }));
+document.getElementById("ingredient").addEventListener("input", updateIngredientSuggestions);
+document.getElementById("ingredient").addEventListener("blur", () => window.setTimeout(hideIngredientSuggestions, 160));
+document.getElementById("ingredient-suggestions").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-suggestion]");
+  if (!button) return;
+  document.getElementById("ingredient").value = button.dataset.suggestion;
+  hideIngredientSuggestions();
+  document.getElementById("ingredient").focus();
+});
 document.getElementById("change-category").addEventListener("click", () => {
   state.category = null;
   document.querySelectorAll(".category").forEach((item) => item.classList.remove("selected"));
@@ -1439,8 +1524,10 @@ document.getElementById("change-category").addEventListener("click", () => {
   document.querySelector(".categories").hidden = false;
   document.getElementById("selected-meal").hidden = true;
   document.getElementById("ingredient-search-options").hidden = true;
+  hideIngredientSuggestions();
 });
 document.getElementById("show-results").addEventListener("click", async () => {
+  hideIngredientSuggestions();
   setResultsBack("search", "Zmień wybór");
   document.getElementById("result-summary").textContent = `${labels[state.person]} · ${labels[state.category]}`;
   document.getElementById("add-manual-meal").hidden = state.person !== "emilka";
