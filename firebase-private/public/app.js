@@ -9,6 +9,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
+const APP_VERSION = "2026.12.06.3";
 const state = { person: null, category: null, user: null, role: null, histamineProducts: null, ingredientRules: null, savedRecipeIds: null, rulesReturnScreen: "people", queueRecipeId: null, suggestionCache: null, suggestionRequest: 0 };
 const labels = { emilka: "Emilka", kasia: "Kasia", sniadanie: "Śniadanie", obiad: "Obiad", kolacja_przekaska: "Kolacja / Przekąska" };
 const recipeCategoryKeys = ["sniadanie", "obiad", "kolacja_przekaska"];
@@ -45,6 +46,16 @@ let automaticDraftSaveInProgress = false;
 function localDateTimeValue(date = new Date()) {
   const offset = date.getTimezoneOffset();
   return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16);
+}
+
+function draftSaveTime() {
+  return new Intl.DateTimeFormat("pl-PL", { hour: "2-digit", minute: "2-digit" }).format(new Date());
+}
+
+function setFamilyVersionStatus(text, status = "ready") {
+  const message = document.getElementById("family-version-message");
+  message.textContent = text;
+  message.dataset.status = status;
 }
 
 function mealLogDate(value) {
@@ -652,6 +663,9 @@ onAuthStateChanged(auth, async (user) => {
     state.savedRecipeIds = null;
     state.role = access.role;
     document.getElementById("account-name").textContent = user.email;
+    const version = document.getElementById("app-version");
+    version.hidden = access.role !== "admin";
+    version.textContent = `wersja ${APP_VERSION}`;
     document.getElementById("portrait-admin").hidden = access.role !== "admin";
     document.getElementById("family-rules-button").hidden = !["admin", "reviewer"].includes(access.role);
     document.getElementById("emilka-log-button").hidden = !["admin", "reviewer"].includes(access.role);
@@ -919,7 +933,7 @@ async function openFamilyVersionDialog(details) {
   const saved = new Map((details.familyIngredients || []).map((item) => [item.source, item.display]));
   const categories = details.categories?.length ? details.categories : ["kolacja_przekaska"];
   document.getElementById("family-version-recipe").textContent = details.title;
-  document.getElementById("family-version-message").textContent = "";
+  setFamilyVersionStatus("Szkic zapisuje się automatycznie po chwili zmian.", "ready");
   document.getElementById("family-version-recipe-title").value = familyRecipe.title || details.title;
   const initialIngredients = Array.isArray(familyRecipe.ingredients)
     ? familyRecipe.ingredients
@@ -1199,14 +1213,13 @@ async function saveFamilyVersion(openPreview, quiet = false) {
   clearTimeout(draftSaveTimer);
   const dialog = document.getElementById("family-version-dialog");
   const recipeId = dialog.dataset.recipeId;
-  const message = document.getElementById("family-version-message");
   if (!recipeId) return false;
   const { title, ingredients, ingredientDetails, instructions, note, categories } = readFamilyVersionForm();
   if (openPreview && (!title || !ingredients.length || !instructions.length || !categories.length)) {
-    message.textContent = "Uzupełnij nazwę, składniki, przygotowanie oraz przynajmniej jedną kategorię.";
+    setFamilyVersionStatus("Uzupełnij nazwę, składniki, przygotowanie oraz przynajmniej jedną kategorię.", "error");
     return false;
   }
-  if (!quiet) message.textContent = openPreview ? "Przygotowuję podgląd…" : "Zapisuję wersję roboczą…";
+  setFamilyVersionStatus(openPreview ? "Zapisuję wersję i przygotowuję podgląd…" : "Zapisuję wersję roboczą…", "saving");
   try {
     await setDoc(doc(db, "recipes", recipeId), {
       familyRecipe: { title: title || dialog.dataset.sourceTitle || "Wersja robocza", ingredients, ingredientDetails, instructions, note },
@@ -1224,12 +1237,14 @@ async function saveFamilyVersion(openPreview, quiet = false) {
       const reasons = await evaluateFamilyVersion(ingredients);
       openFamilyPreviewDialog({ recipeId, title, categories, ingredients, instructions, note, reasons });
     } else if (!quiet) {
-      message.textContent = "Wersja robocza została zapisana. Możesz wrócić później do kolejki.";
+      setFamilyVersionStatus(`Zapisano roboczo o ${draftSaveTime()}. Możesz bezpiecznie wrócić do kolejki.`, "saved");
+    } else {
+      setFamilyVersionStatus(`Zapisano automatycznie o ${draftSaveTime()}.`, "saved");
     }
     await refreshQueueCount();
     return true;
   } catch {
-    message.textContent = "Nie udało się zapisać wersji dla rodziny.";
+    setFamilyVersionStatus("Nie udało się zapisać. Zmiany są nadal w otwartym formularzu — spróbuj ponownie.", "error");
     return false;
   }
 }
@@ -1240,12 +1255,13 @@ document.getElementById("family-version-form").addEventListener("submit", async 
 document.getElementById("family-version-form").addEventListener("input", () => {
   const dialog = document.getElementById("family-version-dialog");
   if (!dialog.open || automaticDraftSaveInProgress) return;
+  setFamilyVersionStatus("Zmiany czekają na automatyczny zapis…", "pending");
   clearTimeout(draftSaveTimer);
   draftSaveTimer = setTimeout(async () => {
     if (!dialog.open || !hasUnsavedFamilyVersionChanges() || automaticDraftSaveInProgress) return;
     automaticDraftSaveInProgress = true;
     const saved = await saveFamilyVersion(false, true);
-    if (saved && dialog.open) document.getElementById("family-version-message").textContent = "Zapisano roboczo.";
+    if (!saved && dialog.open) setFamilyVersionStatus("Nie udało się zapisać automatycznie. Zmiany są nadal w formularzu.", "error");
     automaticDraftSaveInProgress = false;
   }, 1200);
 });

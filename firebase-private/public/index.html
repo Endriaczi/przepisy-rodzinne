@@ -11,7 +11,7 @@
     <link rel="icon" href="app-icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="app-icon.svg">
     <title>Przepisy rodzinne</title>
-    <link rel="stylesheet" href="style.css?v=20261206-podpowiedzi">
+    <link rel="stylesheet" href="style.css?v=20261206-kontrola">
   </head>
   <body>
     <main class="app">
@@ -26,7 +26,7 @@
       </section>
 
       <section id="people-screen" class="screen people-screen hidden" aria-label="Wybór osoby">
-        <header class="account"><span id="account-name"></span><span class="account-actions"><button id="review-queue-button" hidden>Kolejka</button><button id="family-rules-button" hidden>Ustalenia Kasi</button><button id="emilka-log-button" hidden>Dziennik Emilki</button><button id="logout-button">Wyloguj</button></span></header>
+        <header class="account"><span><span id="account-name"></span><span id="app-version" class="app-version" hidden></span></span><span class="account-actions"><button id="review-queue-button" hidden>Kolejka</button><button id="family-rules-button" hidden>Ustalenia Kasi</button><button id="emilka-log-button" hidden>Dziennik Emilki</button><button id="logout-button">Wyloguj</button></span></header>
         <button class="person-card" data-person="emilka" aria-label="Wybierz Emilkę">
           <span id="portrait-emilka" class="portrait">Zdjęcie Emilki<br>dodamy po zabezpieczeniu plików</span>
         </button>
@@ -164,7 +164,7 @@
           <button id="family-version-add-instruction" class="secondary" type="button">Dodaj krok</button>
           <label for="family-version-note">Wskazówka Kasi dla rodziny — tylko do tego przepisu (opcjonalnie)</label>
           <textarea id="family-version-note" rows="3" placeholder="np. Użyj bardzo świeżego kurczaka."></textarea>
-          <p id="family-version-message" class="message" aria-live="polite"></p>
+          <p id="family-version-message" class="message draft-save-status" data-status="ready" aria-live="polite"></p>
           <div class="dialog-actions">
             <button class="primary" type="submit">Dalej: zobacz podgląd</button>
             <button id="family-version-save-draft" class="secondary" type="button">Zapisz roboczo i wróć do kolejki</button>
@@ -236,6 +236,6 @@
         </form>
       </article>
     </dialog>
-    <script type="module" src="app.js?v=20261206-podpowiedzi"></script>
+    <script type="module" src="app.js?v=20261206-kontrola"></script>
   </body>
 </html>
