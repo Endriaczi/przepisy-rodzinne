@@ -90,6 +90,10 @@ function hasTerm(ingredient, terms) {
   return terms.some((term) => value.includes(term));
 }
 
+function isGlutenFreeIngredient(ingredient) {
+  return foldText(ingredient).includes("bezgluten");
+}
+
 function isPlainSalt(ingredient) {
   const value = foldText(ingredient);
   return saltTerms.some((term) => value === term || value.startsWith(`${term} `));
@@ -104,7 +108,12 @@ function hasCasein(ingredient) {
 function bestProductMatches(products, ingredient) {
   const ingredientWords = [...new Set(words(ingredient).filter((word) => word.length >= 3))];
   if (!ingredientWords.length) return [];
-  const candidates = products.map((product) => {
+  // Nie utożsamiamy np. „mąki pszennej bezglutenowej” ze zwykłą mąką pszenną.
+  // Lepiej poprosić Kasię o decyzję niż przypisać błędną ocenę.
+  const matchingProducts = isGlutenFreeIngredient(ingredient)
+    ? products.filter((product) => !hasTerm(product.polishName, glutenTerms))
+    : products;
+  const candidates = matchingProducts.map((product) => {
     const productWords = [...new Set(words(product.polishName).filter((word) => word.length >= 3))];
     const matchCount = ingredientWords.filter((word) => productWords.some((candidate) =>
       word === candidate || (word.length >= 5 && candidate.length >= 5 && (word.startsWith(candidate) || candidate.startsWith(word)))
@@ -195,7 +204,7 @@ function evaluateRecipeFor(person, recipe, products, familyRules) {
       return;
     }
     if (isPlainSalt(ingredient)) return; // Zasada rodziny: sól oznacza sól niejodowaną.
-    if (hasTerm(ingredient, glutenTerms) && !foldText(ingredient).includes("bezgluten")) blocked.push(`${ingredient} — gluten`);
+    if (hasTerm(ingredient, glutenTerms) && !isGlutenFreeIngredient(ingredient)) blocked.push(`${ingredient} — gluten`);
     if (hasCasein(ingredient)) blocked.push(`${ingredient} — kazeina`);
     const matches = bestProductMatches(products, ingredient);
     if (!matches.length) {
@@ -222,18 +231,34 @@ function evaluateRecipeFor(person, recipe, products, familyRules) {
 }
 
 const reviewLabels = { approved: "Dopuszczone", excluded: "Wykluczone", check: "Wymaga sprawdzenia" };
-function reviewControls(recipeId, canApprove = true, reasons = [], ingredients = [], title = "") {
+function familyVersionDetails(recipe, reasons = []) {
+  return {
+    id: recipe.id,
+    title: recipe.title,
+    ingredients: recipe.ingredients || [],
+    familyIngredients: recipe.familyIngredients || [],
+    familyRecipe: recipe.familyRecipe || null,
+    instructions: recipe.instructions || [],
+    note: recipe.note || "",
+    categories: recipeCategories(recipe),
+    reasons
+  };
+}
+
+function reviewControls(recipe, evaluation) {
   if (!["admin", "reviewer"].includes(state.role)) return "";
   const encodedDetails = encodeURIComponent(JSON.stringify({
-    recipeId,
-    title,
-    reasons: reasons.length ? reasons : ["Ten przepis wymaga sprawdzenia przez Kasię."],
-    ingredients
+    recipeId: recipe.id,
+    title: recipe.title,
+    reasons: evaluation.reasons?.length ? evaluation.reasons : ["Ten przepis wymaga sprawdzenia przez Kasię."],
+    ingredients: evaluation.checkedIngredients || recipe.ingredients || [],
+    canApprove: evaluation.canOverride !== false,
+    familyVersion: familyVersionDetails(recipe, evaluation.warnings || evaluation.reasons || [])
   }));
   return `<div class="review-actions">
-    ${canApprove ? `<button type="button" data-review="approved" data-recipe-id="${recipeId}" data-publish-details="${encodedDetails}">Opublikuj</button>` : ""}
-    <button type="button" data-review="check" data-recipe-id="${recipeId}" data-review-details="${encodedDetails}">Sprawdź</button>
-    <button type="button" data-review="excluded" data-recipe-id="${recipeId}">Wyklucz z publikacji</button>
+    ${evaluation.canOverride !== false ? `<button type="button" data-review="approved" data-recipe-id="${recipe.id}" data-publish-details="${encodedDetails}">Opublikuj</button>` : ""}
+    <button type="button" data-review="check" data-recipe-id="${recipe.id}" data-review-details="${encodedDetails}">Sprawdź</button>
+    <button type="button" data-review="excluded" data-recipe-id="${recipe.id}">Wyklucz z publikacji</button>
   </div>`;
 }
 
@@ -246,17 +271,8 @@ function recipeCard(recipe, evaluation, review, isSaved = false) {
   const familyNotes = (evaluation.familyNotes || []).map(escapeHtml).join("<br>");
   const time = recipe.timeMinutes ? `<span>${recipe.timeMinutes} min</span>` : "";
   const editorView = isReviewer();
-  const familyVersion = encodeURIComponent(JSON.stringify({
-    id: recipe.id,
-    title: recipe.title,
-    ingredients: recipe.ingredients,
-    familyIngredients: recipe.familyIngredients || [],
-    familyRecipe: recipe.familyRecipe || null,
-    instructions: recipe.instructions || [],
-    note: recipe.note || "",
-    categories: recipeCategories(recipe),
-    reasons: evaluation.warnings || []
-  }));
+  const familyVersionDetailsForRecipe = familyVersionDetails(recipe, evaluation.warnings || evaluation.reasons || []);
+  const familyVersion = encodeURIComponent(JSON.stringify(familyVersionDetailsForRecipe));
   const familyPreview = recipe.familyRecipe ? encodeURIComponent(JSON.stringify({
     recipeId: recipe.id,
     title: recipe.familyRecipe.title,
@@ -270,7 +286,9 @@ function recipeCard(recipe, evaluation, review, isSaved = false) {
     recipeId: recipe.id,
     title: recipe.title,
     reasons: evaluation.warnings?.length ? evaluation.warnings : ["Sprawdź wszystkie składniki źródłowego przepisu."],
-    ingredients: checkedIngredients
+    ingredients: checkedIngredients,
+    canApprove: evaluation.canOverride !== false,
+    familyVersion: familyVersionDetailsForRecipe
   }));
   const emilkaFavorite = recipe.emilkaFavorite ?? recipe.favorite ?? false;
   const published = recipe.familyReady && review?.status === "approved" && !recipe.needsRepublish;
@@ -301,7 +319,7 @@ function recipeCard(recipe, evaluation, review, isSaved = false) {
 
 function reviewQueue(items) {
   if (!["admin", "reviewer"].includes(state.role) || !items.length) return "";
-  const cards = items.map(({ recipe, evaluation }) => `<li><b>${recipe.title}</b><br>${evaluation.reasons.join("; ")}${reviewControls(recipe.id, evaluation.canOverride, evaluation.reasons, recipe.ingredients, recipe.title)}</li>`).join("");
+  const cards = items.map(({ recipe, evaluation }) => `<li><b>${recipe.title}</b><br>${evaluation.reasons.join("; ")}${reviewControls(recipe, evaluation)}</li>`).join("");
   return `<details class="admin-diagnostics"><summary>Przepisy wymagające oceny (${items.length})</summary><ul>${cards}</ul></details>`;
 }
 
@@ -751,6 +769,11 @@ function openReviewDialog(details) {
   }));
   document.getElementById("review-dialog").dataset.recipeId = details.recipeId || "";
   document.getElementById("review-dialog").dataset.publishDetails = encodeURIComponent(JSON.stringify(details));
+  const editButton = document.getElementById("review-dialog-edit");
+  editButton.dataset.familyVersion = encodeURIComponent(JSON.stringify(details.familyVersion || {}));
+  editButton.hidden = !details.familyVersion?.id;
+  const approveButton = document.getElementById("review-dialog-approve");
+  approveButton.hidden = details.canApprove === false;
   document.getElementById("review-dialog").showModal();
 }
 
@@ -997,8 +1020,16 @@ document.getElementById("recipe-list").addEventListener("click", async (event) =
 document.getElementById("review-dialog-later").addEventListener("click", () => document.getElementById("review-dialog").close());
 document.getElementById("review-dialog-actions").addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-dialog-review]");
-  if (!button) return;
+  const editButton = event.target.closest("button[data-dialog-edit-family]");
+  if (!button && !editButton) return;
   const dialog = document.getElementById("review-dialog");
+  if (editButton) {
+    const details = JSON.parse(decodeURIComponent(editButton.dataset.familyVersion || "{}"));
+    if (!details.id) return;
+    dialog.close();
+    await openFamilyVersionDialog(details);
+    return;
+  }
   const recipeId = dialog.dataset.recipeId;
   if (!recipeId) return;
   if (button.dataset.dialogReview === "approved") {

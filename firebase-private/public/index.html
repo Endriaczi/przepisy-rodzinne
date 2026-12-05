@@ -11,7 +11,7 @@
     <link rel="icon" href="app-icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="app-icon.svg">
     <title>Przepisy rodzinne</title>
-    <link rel="stylesheet" href="style.css?v=20261205-edycja">
+    <link rel="stylesheet" href="style.css?v=20261206-redakcja">
   </head>
   <body>
     <main class="app">
@@ -117,9 +117,10 @@
         <h3>Wszystkie składniki</h3>
         <ul id="review-dialog-ingredients" class="review-dialog-ingredients"></ul>
         <p class="review-dialog-key"><span></span> Składnik wymagający sprawdzenia</p>
-        <p class="recipe-note">Możesz podjąć decyzję teraz albo wrócić później — wtedy nic nie zostanie zapisane.</p>
+        <p class="recipe-note">Najpierw możesz poprawić wersję dla rodziny. Oryginalny przepis pozostanie bez zmian.</p>
         <div id="review-dialog-actions" class="dialog-actions">
-          <button data-dialog-review="approved" class="primary" type="button">Opublikuj rodzinie</button>
+          <button id="review-dialog-edit" data-dialog-edit-family class="primary" type="button">Edytuj przepis dla rodziny</button>
+          <button id="review-dialog-approve" data-dialog-review="approved" class="secondary" type="button">Opublikuj bez zmian</button>
           <button data-dialog-review="excluded" class="danger" type="button">Wyklucz z publikacji</button>
           <button id="review-dialog-later" class="secondary" type="button">Wróć</button>
         </div>
@@ -232,6 +233,6 @@
         </form>
       </article>
     </dialog>
-    <script type="module" src="app.js?v=20261205-edycja"></script>
+    <script type="module" src="app.js?v=20261206-redakcja"></script>
   </body>
 </html>
