@@ -1,4 +1,4 @@
-const CACHE_NAME = "przepisy-rodzinne-v30";
+const CACHE_NAME = "przepisy-rodzinne-v31";
 const APP_SHELL = [
   "./",
   "./index.html",

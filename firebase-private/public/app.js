@@ -9,7 +9,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
-const APP_VERSION = "2026.12.06.3";
+const APP_VERSION = "2026.12.10.1";
 const state = { person: null, category: null, user: null, role: null, histamineProducts: null, ingredientRules: null, savedRecipeIds: null, rulesReturnScreen: "people", queueRecipeId: null, suggestionCache: null, suggestionRequest: 0 };
 const labels = { emilka: "Emilka", kasia: "Kasia", sniadanie: "Śniadanie", obiad: "Obiad", kolacja_przekaska: "Kolacja / Przekąska" };
 const recipeCategoryKeys = ["sniadanie", "obiad", "kolacja_przekaska"];
@@ -931,15 +931,19 @@ function refreshFamilyInstructionNumbers() {
 async function openFamilyVersionDialog(details) {
   const dialog = document.getElementById("family-version-dialog");
   clearTimeout(draftSaveTimer);
-  const familyRecipe = details.familyRecipe || {};
-  const saved = new Map((details.familyIngredients || []).map((item) => [item.source, item.display]));
-  const categories = details.categories?.length ? details.categories : ["kolacja_przekaska"];
-  document.getElementById("family-version-recipe").textContent = details.title;
+  const familyRecipe = details.familyRecipe && typeof details.familyRecipe === "object" ? details.familyRecipe : {};
+  const sourceIngredients = Array.isArray(details.ingredients) ? details.ingredients : [];
+  const savedIngredients = Array.isArray(details.familyIngredients) ? details.familyIngredients : [];
+  const saved = new Map(savedIngredients.map((item) => [item?.source, item?.display]));
+  const categories = Array.isArray(details.categories) && details.categories.length ? details.categories : ["kolacja_przekaska"];
+  const sourceInstructions = Array.isArray(details.instructions) ? details.instructions : [];
+  const sourceTitle = typeof details.title === "string" ? details.title : "Wersja robocza";
+  document.getElementById("family-version-recipe").textContent = sourceTitle;
   setFamilyVersionStatus("Szkic zapisuje się automatycznie po chwili zmian.", "ready");
-  document.getElementById("family-version-recipe-title").value = familyRecipe.title || details.title;
+  document.getElementById("family-version-recipe-title").value = familyRecipe.title || sourceTitle;
   const initialIngredients = Array.isArray(familyRecipe.ingredients)
     ? familyRecipe.ingredients
-    : details.ingredients.map((ingredient) => saved.get(ingredient) || ingredient);
+    : sourceIngredients.map((ingredient) => saved.get(ingredient) || ingredient);
   const ingredientsContainer = document.getElementById("family-version-ingredients");
   ingredientsContainer.replaceChildren();
   const initialDetails = Array.isArray(familyRecipe.ingredientDetails) && familyRecipe.ingredientDetails.length
@@ -948,7 +952,9 @@ async function openFamilyVersionDialog(details) {
   initialDetails.forEach(addFamilyIngredientRow);
   const instructionsContainer = document.getElementById("family-version-instructions");
   instructionsContainer.replaceChildren();
-  (familyRecipe.instructions || details.instructions || []).forEach(addFamilyInstructionRow);
+  const initialInstructions = Array.isArray(familyRecipe.instructions) ? familyRecipe.instructions : sourceInstructions;
+  initialInstructions.forEach(addFamilyInstructionRow);
+  if (!initialInstructions.length) addFamilyInstructionRow("");
   document.getElementById("family-version-note").value = familyRecipe.note || "";
   const categoryOptions = document.getElementById("family-version-category-options");
   categoryOptions.replaceChildren(...recipeCategoryKeys.map((category) => {
@@ -963,7 +969,7 @@ async function openFamilyVersionDialog(details) {
     return label;
   }));
   dialog.dataset.recipeId = details.id;
-  dialog.dataset.sourceTitle = details.title || "Wersja robocza";
+  dialog.dataset.sourceTitle = sourceTitle;
   dialog.dataset.previewDetails = encodeURIComponent(JSON.stringify({ reasons: details.reasons || [] }));
   dialog.dataset.initialVersion = JSON.stringify(readFamilyVersionForm());
   dialog.showModal();
