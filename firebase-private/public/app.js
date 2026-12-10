@@ -9,7 +9,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
-const APP_VERSION = "2026.12.10.1";
+const APP_VERSION = "2026.12.10.2";
 const state = { person: null, category: null, user: null, role: null, histamineProducts: null, ingredientRules: null, savedRecipeIds: null, rulesReturnScreen: "people", queueRecipeId: null, suggestionCache: null, suggestionRequest: 0 };
 const labels = { emilka: "Emilka", kasia: "Kasia", sniadanie: "Śniadanie", obiad: "Obiad", kolacja_przekaska: "Kolacja / Przekąska" };
 const recipeCategoryKeys = ["sniadanie", "obiad", "kolacja_przekaska"];
@@ -590,6 +590,21 @@ async function searchRecipes() {
         : { ...sourceEvaluation, checkedIngredients: recipeToCheck.ingredients };
       const review = reviews[recipe.id];
       if (review?.status === "excluded") return { recipe, evaluation: { visible: false, canOverride: false, reasons: ["wykluczony decyzją Kasi"] }, review };
+      // Przepis wybrany bezpośrednio z Kolejki musi zawsze otworzyć się do redakcji.
+      // Filtr diety ma pomagać przy wyszukiwaniu, lecz nie może blokować Kasi dostępu
+      // do przepisu, który właśnie ma poprawić.
+      if (state.queueRecipeId === recipe.id) {
+        return {
+          recipe,
+          evaluation: {
+            ...evaluation,
+            visible: true,
+            warnings: [...(evaluation.warnings || []), ...(evaluation.reasons || [])],
+            finalVersionNeedsAttention: !evaluation.visible
+          },
+          review
+        };
+      }
       if (review?.status === "approved" && evaluation.canOverride) {
         return { recipe, evaluation: { ...evaluation, visible: true, warnings: [...(evaluation.warnings || []), "dopuszczony decyzją Kasi"], ratingLabel: "DOPUSZCZONY" }, review };
       }

@@ -17,8 +17,9 @@ const checks = [
   ["Recenzent ma tę samą ścieżkę edycji co administrator", app.includes("const isReviewer = () => [\"admin\", \"reviewer\"].includes(state.role);")],
   ["Reguły Firestore pozwalają Kasi redagować przepisy", rules.includes("role in ['admin', 'reviewer']") && rules.includes("allow update: if canReviewRecipes();")],
   ["Przycisk edycji prowadzi do formularza", app.includes("data-family-version") && app.includes("await openFamilyVersionDialog")],
-  ["Widoczny jest aktualny numer wersji", app.includes('const APP_VERSION = "2026.12.10.1";')],
-  ["PWA wymusza świeży cache", worker.includes('const CACHE_NAME = "przepisy-rodzinne-v31";')]
+  ["Kolejka otwiera przepis nawet z nierozpoznanym składnikiem", app.includes("if (state.queueRecipeId === recipe.id) {")],
+  ["Widoczny jest aktualny numer wersji", app.includes('const APP_VERSION = "2026.12.10.2";')],
+  ["PWA wymusza świeży cache", worker.includes('const CACHE_NAME = "przepisy-rodzinne-v32";')]
 ];
 
 let failed = false;

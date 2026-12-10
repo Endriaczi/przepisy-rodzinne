@@ -1,0 +1,12 @@
+[
+  {
+    "id": "qa-editor-20261210",
+    "title": "[TEST TECHNICZNY] Edycja przepisu",
+    "ingredients": ["100 g ryżu", "1 marchew", "1 łyżeczka oleju kokosowego"],
+    "instructions": ["Ugotuj ryż.", "Dodaj marchew i olej kokosowy."],
+    "categories": ["obiad"],
+    "category": "obiad",
+    "sourceLabel": "Test techniczny — nie do gotowania",
+    "familyReady": false
+  }
+]
