@@ -117,7 +117,7 @@ async function getSearchSuggestions() {
     : query(collection(db, "recipes"), where("familyReady", "==", true));
   const snapshot = await getDocs(recipeQuery);
   const unique = new Map();
-  snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+  snapshot.docs.map((item) => ({ ...item.data(), id: item.id }))
     .filter((recipe) => recipeCategories(recipe).includes(state.category))
     .forEach((recipe) => {
       const displayRecipe = isReviewer() ? recipe : recipeForFamily(recipe);
@@ -556,7 +556,9 @@ async function searchRecipes() {
       : query(collection(db, "recipes"), where("familyReady", "==", true));
     const snapshot = await getDocs(recipeQuery);
     const phrase = normalize(document.getElementById("ingredient").value);
-    const found = snapshot.docs.map((item) => item.data()).filter((recipe) => {
+    // Id dokumentu jest wymagany do otwarcia właściwego przepisu w edytorze.
+    // Nie każdy starszy lub importowany przepis ma własne pole „id” w danych.
+    const found = snapshot.docs.map((item) => ({ ...item.data(), id: item.id })).filter((recipe) => {
       if (!recipeCategories(recipe).includes(state.category)) return false;
       if (state.queueRecipeId) return recipe.id === state.queueRecipeId;
       return recipeMatchesPhrase(isReviewer() ? recipe : recipeForFamily(recipe), phrase);
